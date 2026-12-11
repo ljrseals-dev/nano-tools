@@ -13,7 +13,11 @@
 static int parse_id(const char *s, uintmax_t *value)
 {
 	char *end;
-	if (!s || !*s || *s == '-' || *s == '+') return 0;
+	const unsigned char *p;
+	if (!s || !*s) return 0;
+	for (p = (const unsigned char *)s; *p; p++) {
+		if (*p < '0' || *p > '9') return 0;
+	}
 	errno = 0;
 	*value = strtoumax(s, &end, 10);
 	return errno != ERANGE && end != s && *end == '\0';
