@@ -126,9 +126,18 @@ static int copy_dir(const char *src, const char *dst)
 		fprintf(stderr, "cp: %s: %s\n", dst, strerror(errno));
 		return 1;
 	}
-	if (stat(dst, &ds) == 0 && ss.st_dev == ds.st_dev && ss.st_ino == ds.st_ino) {
-		fprintf(stderr, "cp: refusing to copy directory into itself\n");
-		return 1;
+	{
+		char real_src[PATH_MAX], real_dst[PATH_MAX];
+		size_t src_len;
+		if (realpath(src, real_src) && realpath(dst, real_dst)) {
+			src_len = strlen(real_src);
+			if (!strcmp(real_src, real_dst) ||
+			    (strncmp(real_dst, real_src, src_len) == 0 &&
+			     real_dst[src_len] == '/')) {
+				fprintf(stderr, "cp: refusing to copy a directory into itself\n");
+				return 1;
+			}
+		}
 	}
 	d = opendir(src);
 	if (!d) {
