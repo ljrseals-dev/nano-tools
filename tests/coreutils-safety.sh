@@ -10,7 +10,8 @@ BIN="$ROOT/bin"
 cleanup() {
     rm -rf "$TMP"
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup 0
+trap 'exit 1' HUP INT TERM
 
 fail() {
     echo "FAIL: $*" >&2
