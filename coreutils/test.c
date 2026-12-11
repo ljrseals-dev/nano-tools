@@ -28,6 +28,13 @@ static int integer_value(const char *s, long *v)
 	return errno != ERANGE && end != s && *end == '\0';
 }
 
+static int unary_operator(const char *op)
+{
+	return !strcmp(op, "-e") || !strcmp(op, "-f") || !strcmp(op, "-d") ||
+	       !strcmp(op, "-r") || !strcmp(op, "-w") || !strcmp(op, "-x") ||
+	       !strcmp(op, "-s") || !strcmp(op, "-n") || !strcmp(op, "-z");
+}
+
 static int unary_test(const char *op, const char *arg)
 {
 	struct stat st;
@@ -67,15 +74,13 @@ static int parse_primary(void)
 		pos++;
 		return r;
 	}
-	a = av[pos++];
-	if (pos < ac && av[pos][0] == '-' && av[pos][1] && !av[pos][2] &&
-	    strchr("efdrwxs nz", av[pos][1]) && strcmp(av[pos], "-a") &&
-	    strcmp(av[pos], "-o")) {
+	/* POSIX unary tests place the operator before its operand: -n STRING. */
+	if (unary_operator(av[pos])) {
 		op = av[pos++];
 		if (pos >= ac) return -1;
-		r = unary_test(op, av[pos++]);
-		return r;
+		return unary_test(op, av[pos++]);
 	}
+	a = av[pos++];
 	if (pos + 1 < ac) {
 		long x, y;
 		op = av[pos];

@@ -112,7 +112,7 @@ static int copy_dir(const char *src, const char *dst)
 	DIR *d;
 	struct dirent *de;
 	struct stat ss, ds;
-	int status = 0;
+	int status = 0, dst_created = 0;
 
 	if (stat(src, &ss) < 0) {
 		fprintf(stderr, "cp: %s: %s\n", src, strerror(errno));
@@ -122,23 +122,38 @@ static int copy_dir(const char *src, const char *dst)
 		fprintf(stderr, "cp: '%s' and '%s' are the same directory\n", src, dst);
 		return 1;
 	}
-	if (mkdir(dst, ss.st_mode & 0777) < 0 && errno != EEXIST) {
-		fprintf(stderr, "cp: %s: %s\n", dst, strerror(errno));
-		return 1;
+	if (mkdir(dst, ss.st_mode & 0777) < 0) {
+		if (errno != EEXIST) {
+			fprintf(stderr, "cp: %s: %s\n", dst, strerror(errno));
+			return 1;
+		}
+	} else {
+		dst_created = 1;
 	}
+
+	/*
+	 * Resolve both paths after creation. If the destination is inside the
+	 * source, remove only the empty directory created by this invocation.
+	 * Never remove a pre-existing destination.
+	 */
 	{
 		char real_src[PATH_MAX], real_dst[PATH_MAX];
 		size_t src_len;
-		if (realpath(src, real_src) && realpath(dst, real_dst)) {
-			src_len = strlen(real_src);
-			if (!strcmp(real_src, real_dst) ||
-			    (strncmp(real_dst, real_src, src_len) == 0 &&
-			     real_dst[src_len] == '/')) {
-				fprintf(stderr, "cp: refusing to copy a directory into itself\n");
-				return 1;
-			}
+		if (!realpath(src, real_src) || !realpath(dst, real_dst)) {
+			fprintf(stderr, "cp: cannot resolve source or destination path\n");
+			if (dst_created) (void)rmdir(dst);
+			return 1;
+		}
+		src_len = strlen(real_src);
+		if (!strcmp(real_src, real_dst) ||
+		    (strncmp(real_dst, real_src, src_len) == 0 &&
+		     real_dst[src_len] == '/')) {
+			fprintf(stderr, "cp: refusing to copy a directory into itself\n");
+			if (dst_created) (void)rmdir(dst);
+			return 1;
 		}
 	}
+
 	d = opendir(src);
 	if (!d) {
 		fprintf(stderr, "cp: %s: %s\n", src, strerror(errno));
