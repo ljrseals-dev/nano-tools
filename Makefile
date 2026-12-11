@@ -129,3 +129,4 @@ test: all
 	@echo "hello" | bin/cat && echo "cat: OK"
 	@bin/echo "test" | bin/wc -l | grep -q 1 && echo "echo+wc: OK"
 	@echo "Smoke tests passed."
+	@sh tests/coreutils-safety.sh
