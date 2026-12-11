@@ -1,109 +1,116 @@
 # mini-unix-tools
 
-A small, clean set of command-line tools that reimplement the essential public interfaces of:
+A small collection of educational/reference command-line utilities that reimplement selected public interfaces from coreutils and provide simplified GRUB-related helpers.
 
-- GNU Core Utilities (coreutils) — the most commonly used everyday tools
-- GRUB user-facing utilities
+These are **not drop-in replacements** for the host operating system's coreutils or GRUB. Options and semantics are intentionally limited.
 
-Designed according to classic Unix philosophy (The Unix Programming Environment, The Linux Programming Interface, traditional Linux textbook style):
+## Portability and dependencies
 
-- Extremely simple, composable, text-based tools
-- Each tool does one thing well
-- No telemetry, no analytics, no phone-home, no network calls by default
-- No backdoors or hidden behavior
-- Pure C (POSIX/C99) or pure POSIX shell
-- Minimal dependencies (only libc + POSIX)
-- Clear, short man-page style documentation
-- Easy to pipe and script
+- C sources target C99 and POSIX interfaces; shell helpers target POSIX shell.
+- Build dependencies: a POSIX-like environment, `make`, and a C compiler (for example GCC or Clang).
+- Runtime dependencies: the platform C library and standard POSIX utilities used by the shell helpers.
+- No distribution-specific package manager is required. The same Makefile install flow is used on supported Linux distributions.
+- Linux architectures are supported only where the compiler and required POSIX interfaces are available; each architecture still needs its own build and test run.
 
-These are **minimal but functional reference implementations** focused on correctness for common everyday use cases. They deliberately omit many obscure options and full feature parity with modern GNU versions.
-
-## Directory Layout
-
-```
-mini-unix-tools/
-├── README.md
-├── Makefile
-├── coreutils/          # C source for core utilities
-├── grub/               # C + shell for GRUB-related tools
-├── man/                # Short man-page style docs
-└── scripts/            # Helper shell scripts
-```
-
-## Building
+## Build
 
 ```sh
 make
 ```
 
-This produces binaries in `bin/`.
+This creates binaries in `bin/`. To run the repository's current smoke tests:
 
 ```sh
-make install PREFIX=/usr/local
+make test
 ```
 
-Installs to `$PREFIX/bin` (default `/usr/local`).
+A successful smoke test is not a substitute for the isolated safety/regression suite needed before production use.
+
+## Isolated system installation
+
+The default prefix is **`/opt/nano-tools`**. This is deliberate: the project includes names such as `cp`, `rm`, `chmod`, and `chown`, and must not overwrite or shadow the operating system's trusted utilities by default.
+
+After reviewing the source and building/testing it, install with administrator privileges:
 
 ```sh
-make clean
+sudo make install
 ```
 
-## Coreutils Implemented
+Installed executables are placed in `/opt/nano-tools/bin`; man pages, when present, go under `/opt/nano-tools/share/man/man1`. The installer does not edit shell profiles, change the system PATH, replace host commands, or modify bootloader configuration.
 
-| Tool     | Notes |
-|----------|-------|
-| `ls`     | Basic listing, `-l`, `-a`, `-1` |
-| `cp`     | File and directory copy (recursive with `-r`) |
-| `mv`     | Rename / move |
-| `rm`     | Remove files/dirs (`-r`, `-f`) |
-| `cat`    | Concatenate and print |
-| `echo`   | Print arguments |
-| `mkdir`  | Create directories (`-p`) |
-| `rmdir`  | Remove empty directories |
-| `pwd`    | Print working directory |
-| `wc`     | Word/line/byte count |
-| `head`   | First N lines (`-n`) |
-| `tail`   | Last N lines (`-n`) |
-| `true`   | Always succeed |
-| `false`  | Always fail |
+Run a tool explicitly, for example:
+
+```sh
+/opt/nano-tools/bin/ls
+/opt/nano-tools/bin/grub-probe
+```
+
+To install into a different isolated prefix:
+
+```sh
+sudo make install PREFIX=/opt/nano-tools
+```
+
+For package staging, use `DESTDIR`:
+
+```sh
+make install DESTDIR=/tmp/nano-tools-package PREFIX=/opt/nano-tools
+```
+
+The Makefile refuses common host command directories (`/bin`, `/usr/bin`, `/sbin`, `/usr/sbin`, and `/usr/local/bin`) for direct installs. A non-empty `DESTDIR` is treated as package staging and does not write to the live host prefix.
+
+Remove only the project's known installed executable and man-page files with:
+
+```sh
+sudo make uninstall
+```
+
+Use the same `PREFIX` and `DESTDIR` values used during installation. The uninstall target does not recursively delete the prefix and leaves non-empty directories and unrelated files untouched.
+
+## Coreutils implemented
+
+| Tool | Notes |
+|---|---|
+| `ls` | Basic listing, `-l`, `-a`, `-1` |
+| `cp` | File and directory copy (recursive with `-r`) |
+| `mv` | Rename / move |
+| `rm` | Remove files/directories (`-r`, `-f`) |
+| `cat` | Concatenate and print |
+| `echo` | Print arguments |
+| `mkdir` | Create directories (`-p`) |
+| `rmdir` | Remove empty directories |
+| `pwd` | Print working directory |
+| `wc` | Word/line/byte count |
+| `head` | First N lines (`-n`) |
+| `tail` | Last N lines (`-n`) |
+| `true`, `false` | Boolean commands |
 | `test` / `[` | Basic file and string tests |
-| `ln`     | Hard and symbolic links |
-| `chmod`  | Change mode (octal) |
-| `chown`  | Change owner (numeric uid/gid) |
-| `tee`    | Read stdin, write to files and stdout |
-| `sort`   | Lexicographic sort |
-| `uniq`   | Report or omit repeated lines |
-| `cut`    | Cut fields by delimiter |
-| `tr`     | Translate or delete characters |
-| `basename` | Strip directory and suffix |
-| `dirname`  | Strip last component |
+| `ln` | Hard and symbolic links |
+| `chmod` | Change mode (octal) |
+| `chown` | Change owner (numeric uid/gid) |
+| `tee` | Read stdin, write to files and stdout |
+| `sort` | Lexicographic sort |
+| `uniq` | Report or omit repeated lines |
+| `cut` | Cut fields by delimiter |
+| `tr` | Translate or delete characters |
+| `basename`, `dirname` | Path component utilities |
 
-## GRUB Tools Implemented
+## GRUB-related tools
 
-These are **minimal reference implementations**. Full GRUB functionality (boot sector writing, complex filesystem probing, EFI image generation, etc.) requires deep platform knowledge and is intentionally simplified.
+These are **educational/reference implementations only**. Full GRUB functionality (boot-sector writing, complete filesystem probing, EFI image generation, and GRUB environment-block compatibility) is not implemented. Do not point these tools at real boot disks or use them to manage a machine's bootloader.
 
-| Tool              | Notes |
-|-------------------|-------|
-| `grub-install`    | Basic install stub with device checks and dry-run |
-| `grub-mkconfig`   | Generate a minimal grub.cfg skeleton |
-| `grub-mkimage`    | Create a minimal GRUB image placeholder |
-| `grub-probe`      | Probe path / device type (basic) |
-| `grub-editenv`    | Simple environment block editor |
-| `grub-script-check` | Syntax check for GRUB scripts (basic) |
-| `grub-file`       | File type / architecture probe helper |
+## Design and safety notes
 
-## Design Notes
-
-- All C tools compile with `-std=c99 -Wall -Wextra -pedantic`
-- No external libraries beyond libc
-- Error messages go to stderr; data to stdout
-- Exit codes follow traditional conventions
-- Safe defaults: refuse to overwrite without force where appropriate, refuse dangerous operations without explicit flags
+- C build flags default to `-std=c99 -Wall -Wextra -pedantic -O2`.
+- No external C libraries are intentionally required.
+- Error messages are intended for stderr and command output for stdout.
+- This project does not claim full GNU/POSIX utility compatibility.
+- Review the limitations of each command before using it on valuable data.
 
 ## License
 
-Public domain / CC0. Do whatever you want.
+See the repository's `LICENSE` file for the applicable license terms.
 
 ## Disclaimer
 
-These tools are educational / reference implementations. Do **not** use them as drop-in replacements for production system utilities without thorough testing. Especially do not use the GRUB tools on real boot disks unless you understand exactly what they do.
+These tools are educational/reference software. Do not deploy them as production replacements for system utilities without comprehensive independent review, portability testing, and command-specific regression tests.
