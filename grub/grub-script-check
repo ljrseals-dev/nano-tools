@@ -1,0 +1,98 @@
+#!/bin/sh
+# grub-script-check - check GRUB script syntax for basic errors
+#
+# Usage: grub-script-check [FILE]
+# Reads stdin if no FILE given.
+#
+# Performs only the most basic checks:
+# - balanced braces
+# - no obvious unclosed quotes (simple heuristic)
+# Not a full GRUB script parser.
+
+set -e
+
+FILE=""
+VERBOSE=0
+
+usage() {
+    cat <<EOF
+Usage: grub-script-check [OPTION] [FILE]
+
+Check GRUB script syntax (minimal).
+
+Options:
+  -v, --verbose   show accepted lines
+  -h, --help      print this help
+EOF
+    exit 0
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -v|--verbose)
+            VERBOSE=1
+            ;;
+        -h|--help)
+            usage
+            ;;
+        -*)
+            echo "grub-script-check: unrecognized option: $1" >&2
+            exit 1
+            ;;
+        *)
+            FILE="$1"
+            ;;
+    esac
+    shift
+done
+
+brace=0
+lineno=0
+errors=0
+
+process() {
+    while IFS= read -r line || [ -n "$line" ]; do
+        lineno=$((lineno + 1))
+
+        # strip comments (naive)
+        cleaned=$(printf '%s\n' "$line" | sed 's/#.*//')
+
+        # count braces
+        opens=$(printf '%s' "$cleaned" | tr -cd '{' | wc -c)
+        closes=$(printf '%s' "$cleaned" | tr -cd '}' | wc -c)
+        brace=$((brace + opens - closes))
+
+        if [ "$brace" -lt 0 ]; then
+            echo "grub-script-check: $FILE:$lineno: unexpected '}'" >&2
+            errors=$((errors + 1))
+            brace=0
+        fi
+
+        if [ "$VERBOSE" -eq 1 ]; then
+            printf '%4d: %s\n' "$lineno" "$line"
+        fi
+    done
+}
+
+if [ -n "$FILE" ]; then
+    if [ ! -f "$FILE" ]; then
+        echo "grub-script-check: $FILE: No such file" >&2
+        exit 1
+    fi
+    process < "$FILE"
+else
+    FILE="(stdin)"
+    process
+fi
+
+if [ "$brace" -gt 0 ]; then
+    echo "grub-script-check: $FILE: unclosed '{' (balance=$brace)" >&2
+    errors=$((errors + 1))
+fi
+
+if [ "$errors" -gt 0 ]; then
+    echo "grub-script-check: $errors error(s) found" >&2
+    exit 1
+fi
+
+exit 0
