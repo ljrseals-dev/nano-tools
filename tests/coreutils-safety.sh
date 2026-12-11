@@ -82,6 +82,8 @@ done
 
 # test: unary, comparison, precedence, grouping, false, and malformed integer behavior.
 "$BIN/test" -n alpha -a 5 -gt 3
+"$BIN/test" -z ""
+"$BIN/test" -f "$TMP/mode-file"
 "$BIN/test" "(" alpha = alpha ")" -a 4 -ge 4
 "$BIN/test" 1 -eq 2 -o 3 -gt 2
 if "$BIN/test" 1 -eq 2; then
