@@ -12,15 +12,22 @@
 int main(int argc, char **argv)
 {
 	char *end;
+	const char *p;
 	unsigned long value;
 	int i, status = 0;
 	if (argc < 3) {
 		fprintf(stderr, "usage: chmod OCTAL-MODE FILE...\n");
 		return 1;
 	}
-	if (!argv[1][0] || argv[1][0] == '-' || argv[1][0] == '+') {
+	if (!argv[1][0]) {
 		fprintf(stderr, "chmod: invalid mode: %s\n", argv[1]);
 		return 1;
+	}
+	for (p = argv[1]; *p; p++) {
+		if (*p < '0' || *p > '7') {
+			fprintf(stderr, "chmod: invalid mode: %s\n", argv[1]);
+			return 1;
+		}
 	}
 	errno = 0;
 	value = strtoul(argv[1], &end, 8);
